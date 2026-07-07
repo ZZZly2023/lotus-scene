@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>空灵荷韵 · 幽静莲境</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #0a0a18;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        canvas {
+            display: block;
+        }
+        #info {
+            position: absolute;
+            bottom: 30px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: rgba(180, 200, 220, 0.4);
+            font-size: 14px;
+            letter-spacing: 4px;
+            pointer-events: none;
+            text-shadow: 0 0 20px rgba(100, 150, 200, 0.1);
+            font-weight: 300;
+        }
+        #info span {
+            display: inline-block;
+            animation: pulse 4s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                opacity: 0.3;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+        #lotus-tooltip {
+            position: fixed;
+            z-index: 10;
+            pointer-events: none;
+            opacity: 0;
+            transform: translate(14px, 14px) scale(0.96);
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            max-width: 260px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: rgba(12, 18, 32, 0.82);
+            border: 1px solid rgba(136, 238, 187, 0.35);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(100, 200, 180, 0.12);
+            backdrop-filter: blur(10px);
+        }
+        #lotus-tooltip.visible {
+            opacity: 1;
+            transform: translate(14px, 14px) scale(1);
+        }
+        #lotus-tooltip.pink {
+            border-color: rgba(255, 170, 136, 0.4);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(255, 150, 120, 0.12);
+        }
+        #lotus-tooltip .tooltip-title {
+            margin: 0 0 6px;
+            font-size: 15px;
+            font-weight: 500;
+            letter-spacing: 2px;
+            color: rgba(200, 240, 220, 0.95);
+        }
+        #lotus-tooltip.pink .tooltip-title {
+            color: rgba(255, 210, 200, 0.95);
+        }
+        #lotus-tooltip .tooltip-desc {
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.55;
+            color: rgba(180, 200, 220, 0.75);
+            font-weight: 300;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="info"><span>✦ 空 灵 荷 韵 ✦</span></div>
+    <div id="lotus-tooltip">
+        <p class="tooltip-title"></p>
+        <p class="tooltip-desc"></p>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 1. 场景 / 相机 / 渲染器
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x080a1a);
+        scene.fog = new THREE.FogExp2(0x080a1a, 0.025);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(7, 6, 9.5);
+        camera.lookAt(0, 0.4, 0);
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: true
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 2. 控制器
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 0.7, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.6;
+        controls.minDistance = 5.0;
+        controls.maxDistance = 28.0;
+        controls.maxPolarAngle = Math.PI / 2.1;
+        controls.update();
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 3. 后期特效 (Bloom 增强空灵感)
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const composer = new EffectComposer(renderer);
+        const renderPass = new RenderPass(scene, camera);
+        composer.addPass(renderPass);
+
+        const bloomPass = new UnrealBloomPass(
+            new THREE.Vector2(window.innerWidth, window.innerHeight),
+            0.75,
+            0.45,
+            0.12
+        );
+        composer.addPass(bloomPass);
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 4. 光照
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const ambientLight = new THREE.AmbientLight(0x223355, 0.4);
+        scene.add(ambientLight);
+
+        const moonLight = new THREE.DirectionalLight(0x8888ff, 0.55);
+        moonLight.position.set(-3, 5, 2);
+        moonLight.castShadow = true;
+        moonLight.shadow.mapSize.width = 1024;
+        moonLight.shadow.mapSize.height = 1024;
+        scene.add(moonLight);
+
+        const warmLight = new THREE.DirectionalLight(0xffccaa, 0.78);
+        warmLight.position.set(2, 4, 3);
+        scene.add(warmLight);
+
+        const lotusLight = new THREE.PointLight(0xffddbb, 0.65, 12);
+        lotusLight.position.set(0, 1.5, 0);
+        scene.add(lotusLight);
+
+        // 青蓝轮廓光：模拟转动时叶面边缘的高光
+        const rimLight = new THREE.DirectionalLight(0x55eeff, 0.55);
+        rimLight.position.set(2, 5, -4);
+        scene.add(rimLight);
+
+        const rimLight2 = new THREE.DirectionalLight(0x44ccff, 0.35);
+        rimLight2.position.set(-4, 3, 3);
+        scene.add(rimLight2);
+
+        const pointLight = new THREE.PointLight(0xffaa77, 0.55, 10);
+        pointLight.position.set(0, 2.5, 0);
+        scene.add(pointLight);
+
+        const hemiLight = new THREE.HemisphereLight(0x665566, 0x224422, 0.55);
+        scene.add(hemiLight);
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 5. 水面
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const waterGeometry = new THREE.CircleGeometry(16, 80);
+        const waterMaterial = new THREE.MeshPhysicalMaterial({
+            color: 0x0a0e2a,
+            transparent: true,
+            opacity: 0.65,
+            roughness: 0.2,
+            metalness: 0.1,
+            envMapIntensity: 0.4,
+            clearcoat: 0.3,
+            clearcoatRoughness: 0.5,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+        });
+        const water = new THREE.Mesh(waterGeometry, waterMaterial);
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = -0.05;
+        water.receiveShadow = true;
+        scene.add(water);
+
+        const waterPos = waterGeometry.attributes.position;
+        const waterVerts = [];
+        for (let i = 0; i < waterPos.count; i++) {
+            const x = waterPos.getX(i);
+            const z = waterPos.getZ(i);
+            waterVerts.push({ x, z, origY: 0 });
+        }
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 6. GLB 模型加载与放置
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const MODELS = {
+            whiteLotus: 'Meshy_AI_White_Lotus_Bloom_0705135439_texture.glb',
+            pinkLotus: 'Meshy_AI_Pink_Lotus_Bloom_0705141638_texture.glb',
+            leaf: 'Meshy_AI_Blue_Green_Lotus_Leaf_0705142250_texture.glb',
+        };
+
+        const lotusInstances = [];
+        const leafInstances = [];
+        const rimUniforms = { uTime: { value: 0 } };
+
+        function applyShimmerRim(mat, kind = 'whiteLotus') {
+            const isLeaf = kind === 'leaf';
+            const isPink = kind === 'pinkLotus';
+            const intensity = isLeaf ? 0.42 : isPink ? 0.38 : 0.36;
+            const power = isLeaf ? 2.0 : isPink ? 2.5 : 2.6;
+            const rimHex = isLeaf ? 0x55eeff
+                : isPink ? 0xffbb88
+                : 0x55eeff;
+
+            mat.onBeforeCompile = (shader) => {
+                shader.uniforms.uRimColor = { value: new THREE.Color(rimHex) };
+                shader.uniforms.uRimIntensity = { value: intensity };
+                shader.uniforms.uRimPower = { value: power };
+                shader.uniforms.uTime = rimUniforms.uTime;
+
+                shader.fragmentShader = `
+                    uniform vec3 uRimColor;
+                    uniform float uRimIntensity;
+                    uniform float uRimPower;
+                    uniform float uTime;
+                ` + shader.fragmentShader;
+
+                shader.fragmentShader = shader.fragmentShader.replace(
+                    '#include <opaque_fragment>',
+                    `
+                    float rimDot = 1.0 - saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) );
+                    float rim = pow( rimDot, uRimPower );
+                    float shimmer = 0.86 + 0.14 * sin( uTime * 1.6 + vViewPosition.y * 7.0 + vViewPosition.x * 5.0 );
+                    outgoingLight += uRimColor * rim * uRimIntensity * shimmer;
+                    #include <opaque_fragment>
+                    `
+                );
+            };
+            mat.needsUpdate = true;
+        }
+
+        function tuneMaterial(mat, kind = 'whiteLotus') {
+            if (!mat) return;
+            const isLeaf = kind === 'leaf';
+            const isPink = kind === 'pinkLotus';
+
+            if (isLeaf) {
+                mat.metalness = 0.04;
+                mat.roughness = 0.55;
+                mat.envMapIntensity = 0.4;
+            } else if (isPink) {
+                mat.metalness = 0.06;
+                mat.roughness = 0.42;
+                mat.envMapIntensity = 0.48;
+            } else {
+                mat.metalness = 0.08;
+                mat.roughness = 0.38;
+                mat.envMapIntensity = 0.5;
+            }
+
+            if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace;
+            if (mat.normalMap) mat.normalScale.set(1.2, 1.2);
+
+            if (mat.color && isPink) {
+                mat.color.lerp(new THREE.Color(0xffeedd), 0.18);
+            }
+
+            if (mat.emissive) {
+                if (isLeaf) {
+                    mat.emissive.setHex(0x081820);
+                    mat.emissiveIntensity = 0.03;
+                } else if (isPink) {
+                    mat.emissive.setHex(0x3a1810);
+                    mat.emissiveIntensity = 0.07;
+                } else {
+                    mat.emissive.setHex(0x1a1018);
+                    mat.emissiveIntensity = 0.05;
+                }
+            }
+            applyShimmerRim(mat, kind);
+        }
+
+        function prepareModelTemplate(source, targetWidth, materialKind = 'lotus') {
+            source.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(source);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+
+            source.position.set(-center.x, -box.min.y, -center.z);
+
+            const normScale = targetWidth / Math.max(size.x, size.z);
+            source.scale.setScalar(normScale);
+
+            source.traverse((child) => {
+                if (!child.isMesh) return;
+                child.castShadow = true;
+                child.receiveShadow = true;
+                const materials = Array.isArray(child.material) ? child.material : [child.material];
+                materials.forEach((m) => tuneMaterial(m, materialKind));
+            });
+
+            return source;
+        }
+
+        function spawnLotus(template, x, z, scale, rotY = 0, glowColor = 0xffccaa, glowStrength = 0.35, info = {}) {
+            const lotus = template.clone(true);
+            lotus.scale.multiplyScalar(scale);
+            lotus.position.set(x, 0.02, z);
+            lotus.rotation.y = rotY;
+            lotus.userData.isLotusModel = true;
+            lotus.userData.lotusName = info.name || '荷花';
+            lotus.userData.lotusDesc = info.desc || '于幽夜莲池中静静绽放。';
+            lotus.userData.lotusType = info.type || 'white';
+            lotus.userData.phase = Math.random() * Math.PI * 2;
+            lotus.userData.speed = 0.6 + Math.random() * 0.5;
+            lotus.userData.origX = x;
+            lotus.userData.origZ = z;
+            lotus.userData.baseRotX = 0;
+            lotus.userData.baseRotZ = 0;
+
+            const glow = new THREE.PointLight(glowColor, glowStrength * scale, 5 * scale);
+            glow.position.set(0, 0.6 * scale, 0);
+            lotus.add(glow);
+            lotus.userData.glow = glow;
+            lotus.userData.glowBase = glowStrength;
+
+            scene.add(lotus);
+            lotusInstances.push(lotus);
+            return lotus;
+        }
+
+        function prepareLeafTemplate(source, targetWidth) {
+            source.updateMatrixWorld(true);
+            let box = new THREE.Box3().setFromObject(source);
+            let size = new THREE.Vector3();
+            box.getSize(size);
+
+            // 自动校正：有明显薄轴时才旋转，使叶面平铺于水面
+            const dims = [
+                { axis: 'x', val: size.x },
+                { axis: 'y', val: size.y },
+                { axis: 'z', val: size.z },
+            ].sort((a, b) => a.val - b.val);
+            const minDim = dims[0].val;
+            const maxDim = dims[2].val;
+            if (maxDim > minDim * 1.25) {
+                const thin = dims[0].axis;
+                if (thin === 'x') {
+                    source.rotation.z = Math.PI / 2;
+                } else if (thin === 'z') {
+                    source.rotation.x = -Math.PI / 2;
+                }
+                source.updateMatrixWorld(true);
+                box = new THREE.Box3().setFromObject(source);
+                box.getSize(size);
+            }
+
+            const center = new THREE.Vector3();
+            box.getCenter(center);
+            source.position.set(-center.x, -box.min.y, -center.z);
+
+            const normScale = targetWidth / Math.max(size.x, size.z);
+            source.scale.setScalar(normScale);
+
+            source.traverse((child) => {
+                if (!child.isMesh) return;
+                child.castShadow = true;
+                child.receiveShadow = true;
+                const materials = Array.isArray(child.material) ? child.material : [child.material];
+                materials.forEach((m) => tuneMaterial(m, 'leaf'));
+            });
+
+            return source;
+        }
+
+        function spawnLeaf(template, x, z, scale, rotY = 0) {
+            const leaf = template.clone(true);
+            leaf.scale.multiplyScalar(scale);
+            leaf.position.set(x, 0.02, z);
+            leaf.rotation.y = rotY;
+            leaf.userData.isLeaf = true;
+            leaf.userData.phase = Math.random() * Math.PI * 2;
+            leaf.userData.speed = 0.4 + Math.random() * 0.4;
+            leaf.userData.origX = x;
+            leaf.userData.origZ = z;
+            leaf.userData.baseRotX = leaf.rotation.x;
+            leaf.userData.baseRotY = leaf.rotation.y;
+            leaf.userData.baseRotZ = leaf.rotation.z;
+
+            scene.add(leaf);
+            leafInstances.push(leaf);
+            return leaf;
+        }
+
+        async function loadAllModels() {
+            const infoEl = document.querySelector('#info span');
+            infoEl.textContent = '✦ 加载模型... ✦';
+
+            const loader = new GLTFLoader();
+            const [whiteGltf, pinkGltf, leafGltf] = await Promise.all([
+                loader.loadAsync(MODELS.whiteLotus),
+                loader.loadAsync(MODELS.pinkLotus),
+                loader.loadAsync(MODELS.leaf),
+            ]);
+
+            const whiteTemplate = prepareModelTemplate(whiteGltf.scene, 3.6, 'whiteLotus');
+            const pinkTemplate = prepareModelTemplate(pinkGltf.scene, 2.6, 'pinkLotus');
+            const leafTemplate = prepareLeafTemplate(leafGltf.scene, 2.2);
+
+            const lotusPlacements = [
+                {
+                    x: 0, z: 0, scale: 1.0, rot: 0, type: 'white',
+                    name: '白荷 · 凌波仙子',
+                    desc: '池心绽放，素瓣如雪，边缘映着薄荷绿光，是这片莲境的主花。',
+                },
+                {
+                    x: 4.0, z: 3.0, scale: 0.52, rot: 1.1, type: 'pink',
+                    name: '粉荷 · 胭脂初放',
+                    desc: '初绽的粉荷，色如晨霞，在东南隅低语着夏日的温柔。',
+                },
+                {
+                    x: -4.2, z: 2.6, scale: 0.75, rot: 2.4, type: 'white',
+                    name: '白荷 · 清涟照影',
+                    desc: '西北水面上的白荷，瓣影随波，似将月光拢入花心。',
+                },
+                {
+                    x: 3.2, z: -3.6, scale: 0.48, rot: 0.6, type: 'pink',
+                    name: '粉荷 · 浅露轻红',
+                    desc: '最小的粉荷，含露而立，于西南角守着一方静水。',
+                },
+                {
+                    x: -3.8, z: -3.4, scale: 0.68, rot: 3.8, type: 'white',
+                    name: '白荷 · 静夜听风',
+                    desc: '西南的白荷，瓣缘微颤，仿佛能听见夜风穿过叶间的声响。',
+                },
+            ];
+            lotusPlacements.forEach((p) => {
+                const tpl = p.type === 'pink' ? pinkTemplate : whiteTemplate;
+                const info = { name: p.name, desc: p.desc, type: p.type };
+                if (p.type === 'pink') {
+                    spawnLotus(tpl, p.x, p.z, p.scale, p.rot, 0xffaa88, 0.48, info);
+                } else {
+                    spawnLotus(tpl, p.x, p.z, p.scale, p.rot, 0xffccaa, 0.35, info);
+                }
+            });
+
+            // 随机散布荷叶：数量多、大小参差
+            const leafCount = 12;
+            const lotusCenters = lotusPlacements.map((p) => ({ x: p.x, z: p.z }));
+            for (let i = 0; i < leafCount; i++) {
+                let x, z, tooClose;
+                let tries = 0;
+                do {
+                    x = (Math.random() - 0.5) * 11;
+                    z = (Math.random() - 0.5) * 11;
+                    tooClose = lotusCenters.some(
+                        (c) => (x - c.x) ** 2 + (z - c.z) ** 2 < 2.8
+                    );
+                    tries++;
+                } while (tooClose && tries < 30);
+
+                const scale = 0.42 + Math.random() * 0.55;
+                const rot = Math.random() * Math.PI * 2;
+                spawnLeaf(leafTemplate, x, z, scale, rot);
+            }
+
+            infoEl.textContent = '✦ 空 灵 荷 韵 ✦';
+        }
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 7. 构建场景
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        loadAllModels().catch((err) => {
+            console.error('模型加载失败:', err);
+            document.querySelector('#info span').textContent = '✦ 模型加载失败 ✦';
+        });
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 8. 萤火虫
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const fireflyCount = 120;
+        const ffGeo = new THREE.BufferGeometry();
+        const ffPos = new Float32Array(fireflyCount * 3);
+        const ffSizes = new Float32Array(fireflyCount);
+        const ffPhases = new Float32Array(fireflyCount);
+        const ffSpeeds = new Float32Array(fireflyCount);
+        const ffRadii = new Float32Array(fireflyCount);
+        const ffAngles = new Float32Array(fireflyCount);
+        const ffHeights = new Float32Array(fireflyCount);
+
+        for (let i = 0; i < fireflyCount; i++) {
+            const r = 1.5 + Math.sqrt(Math.random()) * 11;
+            const angle = Math.random() * Math.PI * 2;
+            ffRadii[i] = r;
+            ffAngles[i] = angle;
+            ffHeights[i] = 0.05 + Math.random() * 1.6;
+            ffPos[i * 3] = Math.cos(angle) * r;
+            ffPos[i * 3 + 1] = ffHeights[i];
+            ffPos[i * 3 + 2] = Math.sin(angle) * r;
+            ffSizes[i] = 0.05 + Math.random() * 0.08;
+            ffPhases[i] = Math.random() * Math.PI * 2;
+            ffSpeeds[i] = 0.3 + Math.random() * 0.7;
+        }
+        ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+        ffGeo.setAttribute('size', new THREE.BufferAttribute(ffSizes, 1));
+
+        const ffMat = new THREE.PointsMaterial({
+            color: 0xffdd88,
+            size: 0.09,
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            sizeAttenuation: true,
+        });
+        const fireflies = new THREE.Points(ffGeo, ffMat);
+        scene.add(fireflies);
+
+        const ffData = [];
+        for (let i = 0; i < fireflyCount; i++) {
+            ffData.push({
+                radius: ffRadii[i],
+                angle: ffAngles[i],
+                height: ffHeights[i],
+                phase: ffPhases[i],
+                speed: ffSpeeds[i],
+                drift: 0.4 + Math.random() * 0.6,
+                wander: 0.6 + Math.random() * 1.2,
+            });
+        }
+        fireflies.userData.ffData = ffData;
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 9. 星光背景
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const starCount = 800;
+        const starGeo = new THREE.BufferGeometry();
+        const starPos = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            const r = 25 + Math.random() * 30;
+            starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+            starPos[i * 3 + 1] = Math.abs(r * Math.cos(phi));
+            starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        const starMat = new THREE.PointsMaterial({
+            color: 0x8888cc,
+            size: 0.16,
+            transparent: true,
+            opacity: 0.75,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            sizeAttenuation: true,
+        });
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 10. 动画循环
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const clock = new THREE.Clock();
+
+        function animate() {
+            const t = clock.getElapsedTime();
+            rimUniforms.uTime.value = t;
+
+            const wPos = water.geometry.attributes.position;
+            for (let i = 0; i < wPos.count; i++) {
+                const v = waterVerts[i];
+                const dist = Math.sqrt(v.x * v.x + v.z * v.z);
+                const wave1 = 0.015 * Math.sin(dist * 2.5 - t * 0.6 + v.x * 0.5);
+                const wave2 = 0.01 * Math.sin(dist * 1.8 + t * 0.4 + v.z * 0.7);
+                const wave3 = 0.008 * Math.sin(v.x * 3 + v.z * 2 + t * 0.3);
+                wPos.setZ(i, wave1 + wave2 + wave3);
+            }
+            wPos.needsUpdate = true;
+            water.geometry.computeVertexNormals();
+
+            lotusInstances.forEach((lotus) => {
+                const phase = lotus.userData.phase;
+                const speed = lotus.userData.speed;
+                const sway = Math.sin(t * speed + phase) * 0.012;
+                const sway2 = Math.sin(t * speed * 0.7 + phase * 1.3) * 0.008;
+                lotus.rotation.x = lotus.userData.baseRotX + sway;
+                lotus.rotation.z = lotus.userData.baseRotZ + sway2;
+                lotus.position.x = lotus.userData.origX + sway * 0.25;
+                lotus.position.z = lotus.userData.origZ + sway2 * 0.25;
+                if (lotus.userData.glow) {
+                    const base = lotus.userData.glowBase ?? 0.35;
+                    lotus.userData.glow.intensity = base * 0.55 + base * 0.35 * Math.sin(t * 0.8 + phase);
+                }
+            });
+
+            leafInstances.forEach((leaf) => {
+                const phase = leaf.userData.phase;
+                const speed = leaf.userData.speed;
+                const sway = Math.sin(t * speed + phase) * 0.006;
+                const sway2 = Math.sin(t * speed * 0.8 + phase * 1.2) * 0.004;
+                leaf.rotation.x = leaf.userData.baseRotX + sway;
+                leaf.rotation.z = leaf.userData.baseRotZ + sway2;
+                leaf.rotation.y = leaf.userData.baseRotY + sway * 0.3;
+                leaf.position.x = leaf.userData.origX + sway * 0.15;
+                leaf.position.z = leaf.userData.origZ + sway2 * 0.15;
+            });
+
+            const ffPosAttr = fireflies.geometry.attributes.position;
+            const ffData2 = fireflies.userData.ffData;
+            for (let i = 0; i < fireflyCount; i++) {
+                const data = ffData2[i];
+                const angle = data.angle + t * 0.025 * data.speed;
+                const radius = data.radius + data.wander * Math.sin(t * 0.18 * data.speed + data.phase);
+                const height = data.height + 0.35 * Math.sin(t * 0.35 * data.speed + data.phase * 1.5);
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                ffPosAttr.setXYZ(i, x, Math.max(0.05, height), z);
+            }
+            ffPosAttr.needsUpdate = true;
+            fireflies.material.opacity = 0.4 + 0.4 * Math.sin(t * 1.5 + 0.5);
+
+            controls.update();
+            composer.render();
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 11. 荷花悬浮介绍
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const tooltip = document.getElementById('lotus-tooltip');
+        const tooltipTitle = tooltip.querySelector('.tooltip-title');
+        const tooltipDesc = tooltip.querySelector('.tooltip-desc');
+        let hoveredLotus = null;
+        let autoRotateEnabled = true;
+
+        function findLotusRoot(obj) {
+            let current = obj;
+            while (current) {
+                if (current.userData?.isLotusModel) return current;
+                current = current.parent;
+            }
+            return null;
+        }
+
+        function showTooltip(lotus, clientX, clientY) {
+            tooltipTitle.textContent = lotus.userData.lotusName;
+            tooltipDesc.textContent = lotus.userData.lotusDesc;
+            tooltip.classList.toggle('pink', lotus.userData.lotusType === 'pink');
+            tooltip.style.left = `${clientX}px`;
+            tooltip.style.top = `${clientY}px`;
+            tooltip.classList.add('visible');
+            renderer.domElement.style.cursor = 'pointer';
+            controls.autoRotate = false;
+        }
+
+        function hideTooltip() {
+            tooltip.classList.remove('visible');
+            renderer.domElement.style.cursor = 'default';
+            hoveredLotus = null;
+            controls.autoRotate = autoRotateEnabled;
+        }
+
+        renderer.domElement.addEventListener('mousemove', (event) => {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(lotusInstances, true);
+
+            if (hits.length > 0) {
+                const lotus = findLotusRoot(hits[0].object);
+                if (lotus) {
+                    if (hoveredLotus !== lotus) hoveredLotus = lotus;
+                    showTooltip(lotus, event.clientX, event.clientY);
+                    return;
+                }
+            }
+            if (hoveredLotus) hideTooltip();
+        });
+
+        renderer.domElement.addEventListener('mouseleave', hideTooltip);
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // 12. 响应式
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        window.addEventListener('resize', () => {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            composer.setSize(w, h);
+        });
+
+        renderer.domElement.addEventListener('click', () => {
+            autoRotateEnabled = !autoRotateEnabled;
+            if (!hoveredLotus) controls.autoRotate = autoRotateEnabled;
+        });
+        renderer.domElement.addEventListener('touchstart', () => {
+            autoRotateEnabled = !autoRotateEnabled;
+            if (!hoveredLotus) controls.autoRotate = autoRotateEnabled;
+        });
+
+        console.log('✦ 空灵荷韵 · 白荷 / 粉荷 / 荷叶 GLB ✦');
+        console.log('点击画面切换自动旋转');
+    </script>
+</body>
+</html>
